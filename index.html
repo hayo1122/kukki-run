@@ -22,7 +22,7 @@
        3) 戻る操作などでbfcacheから古い画面が復元された場合、タイトル画面の
           ときだけ読み直す（プレイ中の復元では何もしない）。 */
     (function(){
-      var VER = '20261211';
+      var VER = '20261213';
       try{
         var url = new URL(window.location.href);
         if(url.searchParams.get('v') !== VER){
@@ -363,9 +363,11 @@
         display:flex; align-items:flex-end; justify-content:space-between; gap:8px;
         pointer-events:none;
       }
-      .pad{ display:flex; gap:10px; pointer-events:auto; }
+      /* 誤操作防止：同群のボタン同士（左右MOVE／SLIDE・JUMP）の間隔を広げ、
+         ボタン自体も少し大きくする */
+      .pad{ display:flex; gap:16px; pointer-events:auto; flex:0 0 auto; }
       .ctl{
-        width:60px; height:60px; border-radius:50%; border:1px solid var(--line);
+        width:64px; height:64px; flex:0 0 auto; border-radius:50%; border:1px solid var(--line);
         background:rgba(8,12,26,.66); color:#fff; cursor:pointer;
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
         font-size:9px; letter-spacing:.12em;
@@ -373,7 +375,7 @@
       .ctl svg{ width:24px; height:24px; fill:#fff; }
       .ctl:active{ background:rgba(34,200,255,.30); transform:scale(.93); }
       #boost-btn{
-        pointer-events:auto; width:86px; height:86px; border-radius:50%; cursor:pointer;
+        pointer-events:auto; width:90px; height:90px; flex:0 0 auto; border-radius:50%; cursor:pointer;
         border:2px solid rgba(255,255,255,.55); color:#fff;
         background:radial-gradient(circle at 50% 32%, #ff5a68, var(--red) 58%, var(--red-dark));
         box-shadow:0 0 26px rgba(255,36,56,.55), inset 0 2px 6px rgba(255,255,255,.4);
@@ -385,6 +387,34 @@
       #boost-btn.off{ filter:grayscale(.75) brightness(.6); box-shadow:none; }
       #boost-btn.boosting{ animation:pulse .5s infinite alternate; }
       @keyframes pulse{ from{ box-shadow:0 0 18px rgba(255,210,31,.6);} to{ box-shadow:0 0 44px rgba(255,210,31,1);} }
+
+      /* 縦画面の小さい幅では、広げた間隔を保ったまま3群が横に収まるよう
+         画面幅に比例させて調整する（間隔は従来より広く、ボタンは同等以上） */
+      @media (orientation: portrait) and (max-width: 440px){
+        #controls{ padding-left:2vw; padding-right:2vw; gap:1.2vw; }
+        .pad{ gap:4.2vw; }
+        .ctl{ width:min(64px, 15.6vw); height:min(64px, 15.6vw); }
+        #boost-btn{ width:min(90px, 22vw); height:min(90px, 22vw); }
+      }
+
+      /* 横画面：中央レーンのキャラクターと重ならないよう、ブーストボタンを
+         中央下から右側へ寄せ、右親指で届くSLIDE/JUMPの左隣に置く。
+         左下の左右MOVE、右下のSLIDE/JUMP、BOOSTの3群が互いに重ならず
+         押し分けられるよう、群の中・群の間とも間隔を広げ、ボタンも大きくする。
+         幅の小さい横画面では中央を空けるため画面幅に比例させて収める。 */
+      @media (orientation: landscape){
+        #controls{
+          padding-left:calc(12px + env(safe-area-inset-left, 0px));
+          padding-right:calc(12px + env(safe-area-inset-right, 0px));
+          gap:10px;
+        }
+        .pad{ gap:clamp(13px, 2.4vw, 18px); }
+        .ctl{ width:clamp(56px, 9.5vw, 68px); height:clamp(56px, 9.5vw, 68px); }
+        #boost-btn{
+          width:clamp(78px, 12.5vw, 94px); height:clamp(78px, 12.5vw, 94px);
+          margin-left:auto; margin-right:10px;
+        }
+      }
 
       /* ---------- fx layers ---------- */
       #boost-fx{
@@ -535,7 +565,7 @@
         </div>
         <p class="swipe-note">スワイプでも操作可能</p>
         <button class="linklike" id="info-btn" style="margin-top:8px">くわしい遊び方</button>
-        <div class="version-tag orb">Ver.2026.12.11</div>
+        <div class="version-tag orb">Ver.2026.12.13</div>
       </div>
     </section>
 
