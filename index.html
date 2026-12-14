@@ -22,7 +22,7 @@
        3) 戻る操作などでbfcacheから古い画面が復元された場合、タイトル画面の
           ときだけ読み直す（プレイ中の復元では何もしない）。 */
     (function(){
-      var VER = '20261213';
+      var VER = '20261214';
       try{
         var url = new URL(window.location.href);
         if(url.searchParams.get('v') !== VER){
@@ -416,6 +416,162 @@
         }
       }
 
+      /* ---------- iPhone Duo（開いた状態：ほぼ正方形〜幅広） ----------
+         幅・高さとも大きく、アスペクト比が3:4〜8:5の画面向け。
+         通常の縦画面（幅が小さい）・横画面（高さが小さい）には
+         一切当たらないので、既存レイアウトはそのまま保たれる。
+         正方形では orientation が portrait 扱いになりBOOSTが中央下に
+         来てしまうため、ここで横画面と同じ右寄せ配置にし、両手の
+         親指が届く左右の端へ操作ボタンを集める。タイトルは
+         スクロールなしで全要素が収まるよう縦方向を詰め、キャラ選択・
+         結果・遊び方は画面幅を使って余白を減らす。 */
+      @media (min-width:600px) and (min-height:560px) and (min-aspect-ratio:3/4) and (max-aspect-ratio:8/5){
+        .overlay{
+          padding-left:calc(24px + env(safe-area-inset-left, 0px));
+          padding-right:calc(24px + env(safe-area-inset-right, 0px));
+          padding-top:calc(24px + env(safe-area-inset-top, 0px));
+        }
+        /* タイトル：主人公は上部に大きく、パネルは詰めて全要素を表示 */
+        #start-screen{ padding:0; }
+        .hero-zone{ flex:0 0 42%; min-height:0; }
+        .panel-zone{
+          padding:2px calc(20px + env(safe-area-inset-right, 0px))
+                  calc(10px + var(--bottom-pad))
+                  calc(20px + env(safe-area-inset-left, 0px));
+        }
+        .panel-zone .logo .l1{ font-size:clamp(44px, 7.6vh, 66px); }
+        .panel-zone .logo .l2{ font-size:clamp(28px, 4.9vh, 44px); }
+        .panel-zone .world-tag{ margin-top:7px; font-size:14px; }
+        .panel-zone .hero-note{ margin-top:7px !important; font-size:16.5px; max-width:520px; }
+        .panel-zone .btn-row{ margin-top:9px; }
+        .panel-zone .btn.play{ font-size:23px; min-height:60px; padding:13px 54px; }
+        .panel-zone .stage-label{ margin-top:9px !important; font-size:16.5px; }
+        .panel-zone .stage-row{ width:min(560px, 86vw); margin-top:8px; }
+        .panel-zone .stage-btn{ min-height:57px; font-size:18.5px; }
+        .panel-zone .swipe-note{ margin-top:9px; font-size:14.5px; }
+        .panel-zone .linklike{ margin-top:3px !important; min-height:34px; }
+        #char-select-btn{
+          top:calc(12px + env(safe-area-inset-top, 0px));
+          right:calc(14px + env(safe-area-inset-right, 0px));
+          min-height:52px; padding:11px 18px; font-size:14.5px;
+        }
+        /* キャラ選択：解放順の2列のまま幅を広げ、高さは画面内に収める */
+        #char-screen{ padding-top:calc(18px + env(safe-area-inset-top, 0px)); }
+        .char-grid{ width:min(640px, 92vw); gap:14px; margin-top:14px; }
+        .char-cell{ min-height:clamp(178px, 25vh, 216px); }
+        .char-cell img{ height:clamp(122px, 17.5vh, 156px); }
+        .char-cell .char-cell-name{ font-size:20px; }
+        .char-cell.is-locked .lock-q{ font-size:84px; }
+        /* 遊び方・結果・ポーズ（info-modalの基本スタイルより後で
+           上書きされないよう詳細度を上げてある） */
+        #info-modal.overlay .sheet{ max-width:680px; }
+        #info-modal.overlay p, #info-modal.overlay li{ font-size:15px; }
+        .big-title{ font-size:clamp(40px, 7vh, 58px); }
+        .result-box{ min-width:min(430px, 86vw); padding:18px 30px; }
+        .result-box .row{ font-size:17px; }
+        .unlock-notice{ width:min(520px, 90vw); }
+        /* HUD：ゲージを広げ、左右のセーフエリアを避ける */
+        #hud .top{
+          padding-left:calc(16px + env(safe-area-inset-left, 0px));
+          padding-right:calc(16px + env(safe-area-inset-right, 0px));
+          padding-top:calc(12px + env(safe-area-inset-top, 0px));
+        }
+        #score{ font-size:34px; }
+        .hud-mid{ max-width:430px; }
+        .icon-btn{ width:48px; height:48px; }
+        /* プレイ中の操作：左右MOVEは左端、BOOST＋SLIDE/JUMPは右端。
+           中央レーンのキャラクターに重ならず、両親指で届き、
+           同群の間隔も広く保つ。 */
+        #controls{
+          padding-left:calc(18px + env(safe-area-inset-left, 0px));
+          padding-right:calc(18px + env(safe-area-inset-right, 0px));
+          padding-bottom:calc(14px + var(--bottom-pad));
+          gap:12px;
+        }
+        .pad{ gap:20px; }
+        .ctl{ width:76px; height:76px; font-size:10px; }
+        .ctl svg{ width:27px; height:27px; }
+        #boost-btn{
+          width:102px; height:102px;
+          margin-left:auto; margin-right:12px;
+        }
+        #boost-btn .bt{ font-size:17px; }
+        #boost-btn .bs{ font-size:10px; }
+      }
+
+      /* 高さの小さい縦画面（約640px相当）：タイトル全要素を
+         スクロールなしで収め、ステージ選択が途切れないようにする */
+      @media (orientation:portrait) and (max-height:700px){
+        .hero-zone{ flex:0 0 36%; min-height:0; }
+        .panel-zone .logo .l1{ font-size:clamp(38px, 11vw, 48px); }
+        .panel-zone .logo .l2{ font-size:clamp(24px, 7vw, 32px); }
+        .panel-zone .world-tag{ margin-top:6px; font-size:12.5px; padding:6px 12px 6px calc(12px + .3em); }
+        .panel-zone .hero-note{ margin-top:6px !important; font-size:15px; }
+        .panel-zone .btn-row{ margin-top:8px; }
+        .panel-zone .btn.play{ font-size:21px; min-height:56px; padding:12px 44px; }
+        .panel-zone .stage-label{ margin-top:8px !important; font-size:15.5px; }
+        .panel-zone .stage-row{ margin-top:7px; }
+        .panel-zone .stage-btn{ min-height:54px; font-size:17px; }
+        .panel-zone .swipe-note{ margin-top:8px; font-size:14px; }
+        .panel-zone .linklike{ margin-top:2px !important; min-height:32px; }
+      }
+
+      /* 高さの小さい横画面：タイトルは左右2分割にしてスタートボタンを
+         常に見える位置に置き、結果画面は上下が切れずに収める */
+      @media (orientation:landscape) and (max-height:560px){
+        #start-screen{ flex-direction:row; overflow:hidden; }
+        .hero-zone{ flex:0 0 36%; min-height:0; height:100%; }
+        .hero-zone img{ height:138% !important; }
+        .hero-zone::after{
+          left:auto; right:0; top:0; bottom:0; width:64px; height:auto;
+          background:linear-gradient(90deg, rgba(4,6,15,0), rgba(4,6,15,.94));
+        }
+        .panel-zone{
+          flex:1 1 auto; height:100%; overflow-y:auto; justify-content:center;
+          padding:8px calc(16px + env(safe-area-inset-right, 0px))
+                  calc(8px + var(--bottom-pad)) 8px;
+        }
+        .panel-zone .logo .l1{ font-size:clamp(34px, 9.5vh, 46px); }
+        .panel-zone .logo .l2{ font-size:clamp(22px, 6.2vh, 30px); }
+        .panel-zone .world-tag{ margin-top:5px; font-size:12px; padding:5px 12px 5px calc(12px + .3em); }
+        .panel-zone .hero-note{ margin-top:5px !important; font-size:14.5px; }
+        .panel-zone .btn-row{ margin-top:7px; }
+        .panel-zone .btn.play{ font-size:20px; min-height:52px; padding:11px 42px; }
+        .panel-zone .stage-label{ margin-top:7px !important; font-size:14.5px; }
+        .panel-zone .stage-row{ width:min(430px, 58vw); margin-top:6px; }
+        .panel-zone .stage-btn{ min-height:50px; font-size:16px; }
+        .panel-zone .swipe-note{ margin-top:7px; font-size:13.5px; }
+        .panel-zone .linklike{ margin-top:1px !important; min-height:30px; }
+        /* 結果・ポーズ：収まるときは中央、超えるときはスクロールで全て届く */
+        #pause-screen, #over-screen, #clear-screen{
+          justify-content:flex-start; overflow-y:auto;
+          padding-top:14px; padding-bottom:calc(14px + var(--bottom-pad));
+        }
+        #pause-screen > :first-child, #over-screen > :first-child,
+        #clear-screen > :first-child{ margin-top:auto; }
+        #pause-screen > :last-child, #over-screen > :last-child,
+        #clear-screen > :last-child{ margin-bottom:auto; }
+        .big-title{ font-size:clamp(30px, 8.5vh, 40px); }
+        .result-box{ margin-top:10px; padding:11px 24px; }
+        .result-box .row{ padding:3px 0; font-size:15px; }
+        .result-box .row b{ font-size:16.5px; }
+        .result-box .row.total b{ font-size:20px; }
+        #over-screen .btn-row, #clear-screen .btn-row, #pause-screen .btn-row{ margin-top:11px; }
+        #over-screen .btn, #clear-screen .btn, #pause-screen .btn{
+          min-height:50px; padding:12px 30px; font-size:17px;
+        }
+        #clear-screen .hero-note{ margin-top:6px !important; font-size:14.5px; max-width:560px; }
+        .unlock-notice{ margin-top:9px; }
+        .unlock-item{ padding:6px 12px; }
+        .unlock-item img{ width:48px; height:48px; }
+        /* キャラ選択は2列の解放順のまま少し詰める（スクロールで全て届く） */
+        #char-screen{ padding-top:calc(12px + env(safe-area-inset-top, 0px)); }
+        .char-grid{ margin-top:10px; gap:10px; }
+        .char-cell{ min-height:150px; }
+        .char-cell img{ height:100px; }
+        .char-cell.is-locked .lock-q{ font-size:56px; }
+      }
+
       /* ---------- fx layers ---------- */
       #boost-fx{
         position:fixed; inset:-4%; z-index:15; pointer-events:none; opacity:0; transition:opacity .3s;
@@ -565,7 +721,7 @@
         </div>
         <p class="swipe-note">スワイプでも操作可能</p>
         <button class="linklike" id="info-btn" style="margin-top:8px">くわしい遊び方</button>
-        <div class="version-tag orb">Ver.2026.12.13</div>
+        <div class="version-tag orb">Ver.2026.12.14</div>
       </div>
     </section>
 
@@ -907,6 +1063,17 @@ scene.fog = new THREE.Fog(0x05070f, 34, 150);
 var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 420);
 var CAM = { x:0, y:4.7, z:6.9, fov:60 };
 camera.position.set(CAM.x, CAM.y, CAM.z);
+/* 画面形状ごとの見え方。既定値は従来の縦・横画面そのまま。
+   iPhone Duoの開いた状態（ほぼ正方形〜幅広で幅・高さとも大きい画面）では
+   画角を少し狭めてキャラクターとコースを大きく見せ、カメラを少し
+   高く・後ろに置いて足元が下部の操作ボタンに隠れないようにする。
+   resize()が画面サイズから毎回決めるだけなので、回転・開閉で
+   サイズが変わっても進行や保存データには一切触れない。 */
+var VIEW = { fov:60, boostFov:74, titleFov:55, camY:CAM.y, camZ:CAM.z, lookY:1.05 };
+function isDuoViewport(w, h){
+  var aspect = w / h;
+  return w >= 600 && h >= 560 && aspect >= 0.75 && aspect <= 1.6;
+}
 
 scene.add(new THREE.HemisphereLight(0x8fb8ff, 0x1a0b2e, 0.85));
 var sun = new THREE.DirectionalLight(0xffffff, 0.95);
@@ -924,11 +1091,25 @@ scene.add(redLight);
 
 function resize(){
   var w = window.innerWidth, h = window.innerHeight;
+  if(!w || !h) return;
+  /* 大きい画面では総ピクセル数を抑えて描画を軽く保つ
+     （通常のスマホ縦・横画面では従来どおり最大3倍のまま） */
+  var pr = Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(2600000 / (w * h)));
+  renderer.setPixelRatio(Math.max(1, pr));
   renderer.setSize(w, h);
   camera.aspect = w / h;
+  if(isDuoViewport(w, h)){
+    VIEW.fov = 58; VIEW.boostFov = 71; VIEW.titleFov = 52;
+    VIEW.camY = 5.4; VIEW.camZ = 7.3; VIEW.lookY = 0.9;
+  } else {
+    VIEW.fov = 60; VIEW.boostFov = 74; VIEW.titleFov = 55;
+    VIEW.camY = CAM.y; VIEW.camZ = CAM.z; VIEW.lookY = 1.05;
+  }
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 60); });
+if(window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
 
 /* ================= TEXTURE HELPERS ================= */
@@ -3753,15 +3934,15 @@ function update(dt){
     camera.position.x = lerp(camera.position.x, 0.55, Math.min(1, dt*3.5));
     camera.position.y = lerp(camera.position.y, 1.3, Math.min(1, dt*3.5));
     camera.position.z = lerp(camera.position.z, 6.1, Math.min(1, dt*3.5));
-    if(Math.abs(camera.fov - 55) > 0.1){
-      camera.fov = lerp(camera.fov, 55, Math.min(1, dt*4));
+    if(Math.abs(camera.fov - VIEW.titleFov) > 0.1){
+      camera.fov = lerp(camera.fov, VIEW.titleFov, Math.min(1, dt*4));
       camera.updateProjectionMatrix();
     }
     camera.lookAt(0, 0.38, 0);
   } else {
     var camTX = G.curX * 0.35;
-    var camTY = G.boosting ? 4.35 : CAM.y;
-    var camTZ = G.boosting ? 7.9 : CAM.z;
+    var camTY = G.boosting ? VIEW.camY - 0.35 : VIEW.camY;
+    var camTZ = G.boosting ? VIEW.camZ + 1.0 : VIEW.camZ;
     camera.position.x = lerp(camera.position.x, camTX, Math.min(1, dt*5));
     camera.position.y = lerp(camera.position.y, camTY, Math.min(1, dt*5));
     camera.position.z = lerp(camera.position.z, camTZ, Math.min(1, dt*5));
@@ -3771,7 +3952,7 @@ function update(dt){
       camera.position.x += Math.sin(bt * 57) * 0.05 + Math.sin(bt * 31) * 0.03;
       camera.position.y += Math.cos(bt * 49) * 0.045 + Math.sin(bt * 83) * 0.02;
     }
-    var targetFov = G.boosting ? 74 : 60;
+    var targetFov = G.boosting ? VIEW.boostFov : VIEW.fov;
     if(Math.abs(camera.fov - targetFov) > 0.1){
       camera.fov = lerp(camera.fov, targetFov, Math.min(1, dt*6));
       camera.updateProjectionMatrix();
@@ -3782,7 +3963,7 @@ function update(dt){
       camera.position.x += rand(-1, 1) * G.shake * 0.35;
       camera.position.y += rand(-1, 1) * G.shake * 0.35;
     }
-    camera.lookAt(G.curX * 0.45, 1.05, -8);
+    camera.lookAt(G.curX * 0.45, VIEW.lookY, -8);
     if(G.boosting && G.state === 'play' && !REDUCED){
       camera.rotation.z += Math.sin(now * 0.05) * 0.006;
     }
