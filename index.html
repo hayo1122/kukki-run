@@ -4,80 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <!-- キャッシュ対策：HTMLを古いまま保持させない（対応ブラウザ向けの補助。
-         本命は下のバージョン付きURLへの一度だけの付け替えと、アセット参照の ?v= 付け） -->
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
-    <script>
-    /* キャッシュ対策（ゲーム内容・保存データには触れない）
-       1) URLに現行バージョンが付いていなければ、?v=付きURLへ一度だけ付け替えて
-          HTMLをキャッシュ経由でなく取り直す。付け替えは初回読み込みを妨げないよう
-          load完了後・タイトル画面表示中に行う。付け替え後はURLに v が残るため
-          再実行されず、sessionStorageの印でも二重に防ぐので無限リロードにはならない。
-       2) このゲームの範囲に登録されたService Workerと、このゲーム名を含む
-          Cache Storageだけを掃除する（同一オリジンの他ページのものは消さない）。
-          localStorage／sessionStorage／IndexedDBの保存データ
-          （クリア回数・解放・選択キャラ）は一切削除しない。
-       3) 戻る操作などでbfcacheから古い画面が復元された場合、タイトル画面の
-          ときだけ読み直す（プレイ中の復元では何もしない）。 */
-    (function(){
-      var VER = '20261214';
-      try{
-        var url = new URL(window.location.href);
-        if(url.searchParams.get('v') !== VER){
-          var flag = 'kukki-run-cache-bypass-' + VER;
-          var done = false;
-          try{ done = window.sessionStorage.getItem(flag) === '1'; }catch(e){}
-          if(!done){
-            try{ window.sessionStorage.setItem(flag, '1'); }catch(e){}
-            url.searchParams.set('v', VER);
-            var target = url.toString();
-            var went = false;
-            var go = function(){
-              if(went) return;
-              var title = document.getElementById('start-screen');
-              if(title && title.classList.contains('hidden')) return; // プレイ開始後は割り込まない
-              went = true;
-              window.location.replace(target);
-            };
-            if(document.readyState === 'complete') setTimeout(go, 50);
-            else window.addEventListener('load', function(){ setTimeout(go, 50); });
-            setTimeout(go, 3000); // loadが遅れる環境向けの保険
-          }
-        }
-      }catch(e){}
-      try{
-        if('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations){
-          var hereDir = window.location.pathname.replace(/[^/]*$/, '');
-          navigator.serviceWorker.getRegistrations().then(function(regs){
-            regs.forEach(function(reg){
-              try{
-                var scopePath = new URL(reg.scope).pathname;
-                if(scopePath.indexOf('flash-run') !== -1 || scopePath === hereDir){
-                  reg.unregister();
-                }
-              }catch(e){}
-            });
-          }).catch(function(){});
-        }
-      }catch(e){}
-      try{
-        if(window.caches && window.caches.keys){
-          window.caches.keys().then(function(names){
-            names.forEach(function(name){
-              if(/flash|kukki/i.test(name)) window.caches.delete(name);
-            });
-          }).catch(function(){});
-        }
-      }catch(e){}
-      window.addEventListener('pageshow', function(ev){
-        if(!ev.persisted) return;
-        var title = document.getElementById('start-screen');
-        if(title && !title.classList.contains('hidden')) window.location.reload();
-      });
-    })();
-    </script>
+    <!-- 保存データ保護：クリア回数・解放キャラ・選択中キャラは
+         localStorage／IndexedDB／Cookieに保存する。キャッシュ削除・
+         Service Worker解除・URL付け替え等の処理は、保存データを
+         壊す恐れがあるため入れないこと。 -->
     <link rel="icon" href="data:," />
     <title>くっきー RUN</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -721,7 +651,7 @@
         </div>
         <p class="swipe-note">スワイプでも操作可能</p>
         <button class="linklike" id="info-btn" style="margin-top:8px">くわしい遊び方</button>
-        <div class="version-tag orb">Ver.2026.12.14</div>
+        <div class="version-tag orb">Ver.2026.12.18</div>
       </div>
     </section>
 
@@ -2663,9 +2593,13 @@ var pendingUnlocks = [];
 
 /* ---- 端末側保存（ログインなし） ----
    合計クリア回数・解放状況・選択中キャラクターをこの端末／ブラウザに保存し、
-   再読み込みしても維持する。localStorageを主保存とし、使えない環境では
-   CookieとIndexedDBを代替／ミラーとして使う。別の端末で開いたり保存データを
-   消したりすると引き継がれない。 */
+   ブラウザを閉じて開き直しても維持する。localStorageを主保存とし、同じ
+   データをIndexedDBとCookie（path=/、1年）にもバックアップする。起動時は
+   3か所すべてを読み、クリア回数が最大のものを採用して全保存先へ書き戻す。
+   どれか1か所が消えても残りから復旧できる。保存は常に既存データと
+   合わせ込んでから書くため、進捗が巻き戻ることはない。別の端末や別の
+   ブラウザ（アプリ内ブラウザ含む）で開くと保存先が別になるため
+   引き継がれない。保存データを消すコードは入れないこと。 */
 var PROGRESS_KEY = 'kukki-run-progress-v1';
 var progressLoadedAt = 0;          // 読み込んだ保存データの更新時刻
 var progressRestoreDone = false;   // IndexedDB読み込み完了まで初期値で保存を上書きしない
@@ -2726,9 +2660,14 @@ function idbSaveProgress(data){
             unlocked: {},
             worldClears: {},
             charClears: {},
+            /* 選択中キャラクターは、保存済みの方が進んでいる場合や
+               保存済みの方が新しい場合はそちらを残す（復元前の
+               初期値で上書きしない）。本人が今選んだ場合は新しい方。 */
             selectedChar: userSelectedChar ? data.selectedChar :
-              ((Number(old.updatedAt) || 0) > data.updatedAt &&
-               old.selectedChar ? old.selectedChar : data.selectedChar),
+              (old.selectedChar &&
+               ((Math.floor(Number(old.clearCount)) || 0) > data.clearCount ||
+                (Number(old.updatedAt) || 0) > data.updatedAt)
+               ? old.selectedChar : data.selectedChar),
             updatedAt: Math.max(data.updatedAt, Number(old.updatedAt) || 0)
           };
           for(var id in CHAR_DEFS){
@@ -2760,6 +2699,10 @@ function idbLoadProgress(cb){
   });
 }
 function saveProgress(){
+  /* 書く前に既存の同期保存（localStorage／Cookie）と合わせ込む。
+     読み込み途中で閉じられたり、メモリ上の進捗が保存済みより古い
+     状態で保存が走ったりしても、解放データを巻き戻さない。 */
+  mergeStoredSyncProgress();
   /* 復元完了前でも同期保存とIndexedDB（合わせ込み書き込み）へ保存し、
      すぐに再読み込みされても選択やクリアが失われないようにする */
   if(!progressRestoreDone) progressDirtyBeforeRestore = true;
@@ -2778,9 +2721,20 @@ function saveProgress(){
   try{ window.localStorage.setItem(PROGRESS_KEY, json); }catch(e){}
   try{
     document.cookie = PROGRESS_KEY + '=' + encodeURIComponent(json) +
-      '; max-age=' + (60 * 60 * 24 * 3650) + '; path=/; SameSite=Lax';
+      '; max-age=' + (60 * 60 * 24 * 365) + '; path=/; SameSite=Lax' +
+      (window.location.protocol === 'https:' ? '; Secure' : '');
   }catch(e){}
   idbSaveProgress(data);
+}
+/* ブラウザに保存データの自動削除（容量不足時の追い出し等）を
+   しないよう永続化を要求する。許可されなくても通常保存はそのまま動く。 */
+function requestPersistentStorage(){
+  try{
+    if(navigator.storage && navigator.storage.persist){
+      var p = navigator.storage.persist();
+      if(p && p.catch) p.catch(function(){});
+    }
+  }catch(e){}
 }
 function parseProgress(json){
   if(!json || typeof json !== 'string') return null;
@@ -2817,7 +2771,8 @@ function applySavedProgress(d, allowSelection){
   var ua = Number(d.updatedAt);
   if(isFinite(ua) && ua > progressLoadedAt) progressLoadedAt = ua;
 }
-function readSyncProgress(){
+/* localStorageとCookieにある保存データをすべて集める（古い順） */
+function readSyncCandidates(){
   var candidates = [];
   try{
     var ls = window.localStorage.getItem(PROGRESS_KEY);
@@ -2834,25 +2789,55 @@ function readSyncProgress(){
     }
   }catch(e){}
   candidates = candidates.filter(function(d){ return !!d; });
-  /* 古い順に取り込み、選択中キャラクターは一番新しい保存のものを残す */
   candidates.sort(function(a, b){
     return (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0);
   });
+  return candidates;
+}
+function readSyncProgress(){
+  var candidates = readSyncCandidates();
+  /* 古い順に取り込み、選択中キャラクターは一番新しい保存のものを残す */
   for(var j = 0; j < candidates.length; j++) applySavedProgress(candidates[j], true);
 }
+/* 保存前に既存の同期保存と合わせ込む。クリア回数・解放は最大値／
+   和集合で取り込み、選択中キャラクターは保存済みの方が進んでいる
+   場合だけそちらを採用する（本人が今選んだ場合は上書きしない）。 */
+function mergeStoredSyncProgress(){
+  var candidates = readSyncCandidates();
+  if(!candidates.length) return;
+  var beforeClearCount = progress.clearCount;
+  var selectionSource = null;
+  for(var j = 0; j < candidates.length; j++){
+    var cc = Math.floor(Number(candidates[j].clearCount));
+    if(isFinite(cc) && cc >= beforeClearCount) selectionSource = candidates[j];
+    applySavedProgress(candidates[j], false);
+  }
+  if(!userSelectedChar && selectionSource && selectionSource.selectedChar &&
+     CHAR_DEFS[selectionSource.selectedChar] &&
+     isUnlocked(selectionSource.selectedChar)){
+    progress.selectedChar = selectionSource.selectedChar;
+  }
+  if(!isUnlocked(progress.selectedChar)) progress.selectedChar = 'kukki';
+}
 function restoreProgress(){
+  requestPersistentStorage();
   readSyncProgress();
   applyCharacter(progress.selectedChar, true);
   updateCharSelect();
+  /* 全保存先への書き戻しはIndexedDBの復元が終わってから行う。
+     同期保存が消えていてIndexedDBにだけ進捗がある場合、復元前に
+     初期値で書き戻すと選択中キャラクター等を上書きしてしまう。 */
   var loadedAtBeforeIdb = progressLoadedAt;
+  var loadedClearCountBeforeIdb = progress.clearCount;
   var idbAnswered = false;
   idbLoadProgress(function(json){
     idbAnswered = true;
     var d = parseProgress(json);
-    /* 同期保存より新しい場合、または同期保存が無かった場合は
-       IndexedDB側の選択中キャラクターも復元する */
+    /* 同期保存より進んでいる／新しい場合、または同期保存が
+       無かった場合はIndexedDB側の選択中キャラクターも復元する */
     var allowSelection = !!d &&
-      ((Number(d.updatedAt) || 0) > loadedAtBeforeIdb || loadedAtBeforeIdb === 0);
+      ((Math.floor(Number(d.clearCount)) || 0) > loadedClearCountBeforeIdb ||
+       (Number(d.updatedAt) || 0) > loadedAtBeforeIdb || loadedAtBeforeIdb === 0);
     if(d) applySavedProgress(d, allowSelection);
     idbRestorePending = false;
     progressRestoreDone = true;
@@ -2868,10 +2853,8 @@ function restoreProgress(){
     if(idbAnswered) return;
     idbRestorePending = true;
     progressRestoreDone = true;
-    if(progressDirtyBeforeRestore){
-      progressDirtyBeforeRestore = false;
-      saveProgress();
-    }
+    progressDirtyBeforeRestore = false;
+    saveProgress();
   }, 4000);
 }
 function isUnlocked(id){
@@ -2947,6 +2930,7 @@ function recordStageClear(){
   renderUnlockNotice();
   updateCharSelect();
   saveProgress();
+  requestPersistentStorage();
 }
 
 var spriteState = { ready:false, group:null, front:null, back:null, slideK:0, runs:[], runReady:false, runT:0, slide:null, slideReady:false, jump:null, jumpReady:false, sets:{} };
